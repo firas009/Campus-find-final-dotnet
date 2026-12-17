@@ -1,0 +1,339 @@
+CAMPUSFIND — PROJECT AND CODE GUIDE
+===================================
+Read this file when learning the code or preparing the presentation.
+For setup commands on a second PC, read RUN_ON_ANOTHER_PC.txt.
+
+1. THE IDEA IN 30 SECONDS
+-------------------------
+CampusFind is a university lost-and-found website. A student reports a lost
+or found object. Other students search the listings. Someone who recognizes
+a found object sends a claim with identifying details. An administrator
+approves or rejects the claim. Approval changes the item's status to Returned.
+
+Simple sentence to memorize:
+"CampusFind connects students who lost things with students who found them,
+using an ASP.NET Core MVC site, a SQLite database, Identity accounts, and an
+admin claim-review workflow."
+
+The three roles in the demo:
+- Visitor: browse, search, view item details, read the public JSON API.
+- Signed-in student: post, edit/delete eligible own posts, send claims, see
+  own posts and claims, change the City in their profile.
+- Admin: review claims, view category reports and users, and use the API demo.
+
+Typical story: Mariem posts "Found wallet" -> Firas claims it -> Ghada,
+acting as admin, checks the message -> Ghada approves -> the claim becomes
+Approved and the item becomes Returned. These names are a sample demo script,
+not hard-coded users or assigned project ownership.
+
+2. WHAT HAPPENS WHEN A PAGE IS OPENED
+-------------------------------------
+Browser -> HTTP request -> Program.cs middleware and route -> Controller
+-> service/EF Core -> SQLite -> Controller -> Razor View -> HTML in browser.
+
+For example, GET /Items?search=keys&type=Found reaches
+ItemsController.Index. It calls IItemService.SearchAsync. ItemService makes
+a LINQ query against ApplicationDbContext.Items and returns items. The
+controller passes them to Views/Items/Index.cshtml, which renders the cards.
+
+For POST /Items/Create, the browser sends form fields. ASP.NET Core binds
+them to CreateItemViewModel, validates the annotations, and calls the POST
+action. The controller checks Category and Tag IDs against the database,
+creates an Item, calls SaveChangesAsync, then redirects to the listing.
+
+3. TECHNOLOGIES AND WHY THEY ARE HERE
+------------------------------------
+.NET 10 SDK / C#          Builds and runs the application.
+ASP.NET Core MVC         Routes requests to controllers and renders views.
+Razor + Bootstrap + CSS  Creates responsive pages and reusable markup.
+EF Core 10 + SQLite      Maps C# objects to a local relational database.
+EF Core migrations       Records changes to database tables over time.
+ASP.NET Core Identity    Accounts, hashed passwords, sign-in and roles.
+LINQ                     Filters, joins, groups and sorts data in C#.
+AutoMapper 15.1.4        Converts Item entities into safe API ItemDto data.
+JWT bearer              Short-lived signed admin access for one API example.
+OpenAPI + Swagger UI     Describes endpoints and offers a development UI.
+VS Code                  Editor and integrated terminal; no Visual Studio IDE
+                         is required.
+
+SQLite is a single file called app.db. No separate database server is needed.
+The app is one MVC deployment with folders for UI, models, data, and services.
+It is a small layered monolith. It does not pretend to be a microservice
+system or a full Clean Architecture implementation.
+
+4. COURSE CHAPTERS — WHERE TO POINT IN THE CODE
+----------------------------------------------
+Chapter 1 — .NET and tools:
+  CampusFind.csproj targets net10.0. global.json chooses SDK 10.0.405.
+  The dotnet CLI restores packages, builds and runs the app. C# is compiled
+  for the .NET runtime. VS Code is the editor.
+
+Chapter 2 — architectural patterns:
+  Models/, Views/, Controllers/ are MVC. Services/ is the business/query
+  layer; Data/ accesses storage. Program.cs connects the layers with DI.
+  Explain monolith vs microservices as alternatives from the chapter:
+  CampusFind runs as one app, so there is no API gateway, separate service
+  deployment, or strict Clean Architecture dependency boundary.
+
+Chapter 3 — ASP.NET Core MVC:
+  Program.cs registers services, middleware and conventional/attribute
+  routes. Controllers/ItemsController.cs handles requests. Views/Items/
+  renders pages. Dependency injection supplies ApplicationDbContext and
+  IItemService through constructors. The request pipeline orders routing,
+  authentication and authorization.
+
+Chapter 4 — EF Core:
+  Data/ApplicationDbContext.cs exposes DbSet tables. Models/Item.cs uses
+  [Required] and [StringLength]. appsettings.json holds the SQLite connection
+  string. Data/Migrations/ records Code First schema changes. Create, edit,
+  delete and SaveChangesAsync demonstrate CRUD.
+
+Chapter 5 — relationships, Fluent API, loading:
+  Category -> many Items; Item -> many Claims; Item <-> many Tags;
+  Item -> zero or one ItemResolution. ApplicationDbContext.OnModelCreating
+  configures restrict deletes, the unique claim index and the one-to-one
+  relation. .Include(...) eager-loads Category/Tags/Resolution for pages.
+  Lazy and explicit loading are studied alternatives, not enabled here.
+
+Chapter 6 — initial data:
+  ApplicationDbContext.HasData adds four categories and six tags with fixed
+  IDs through migrations. Data/AdditionalTags.json and TagJsonSeeder.cs add
+  extra tags when the app starts in Development. The seeder checks existing
+  names to avoid adding the same tag again. Program.cs applies migrations
+  and calls the seeder. EF UseSeeding is another approach in the chapter;
+  this project uses explicit startup code for the JSON example.
+
+Chapter 7 + LINQ/architecture TP:
+  Services/ItemService.cs uses Where, OrderByDescending, ThenBy, Join,
+  GroupBy, Select, Count, Sum-like aggregations and Take(3). SearchAsync
+  executes at ToListAsync. The category report first retrieves compact rows,
+  then groups them in memory because the original DTO-after-GroupBy query
+  could not be translated by the SQLite EF provider. IItemService is the
+  interface that the controllers request instead of concrete ItemService.
+  That also fulfills Chapter 9's service contract exercise.
+
+Chapter 8 — Razor views:
+  Views/Shared/_Layout.cshtml gives pages the header/footer.
+  _LoginPartial.cshtml and _ItemStatus.cshtml are reusable partial views.
+  Views/Items/_ItemForm.cshtml shares Create/Edit form fields.
+  @model makes views strongly typed; asp-action, asp-for and asp-route-id
+  are Tag Helpers. ViewBag supplies Category/Tag options and search values.
+  wwwroot/css/site.css provides the visual design.
+
+Chapter 9 — forms and validation:
+  Models/CreateItemViewModel.cs and CreateClaimViewModel.cs declare rules.
+  ItemsController and ClaimsController have GET actions for forms and POST
+  actions for submissions. Model binding fills models from HTTP fields;
+  ModelState.IsValid checks them. Tag Helpers show validation messages.
+  [ValidateAntiForgeryToken] protects forms; _ValidationScriptsPartial
+  enables client-side feedback. Server-side validation remains essential.
+  Services/IItemService.cs and ItemService.cs demonstrate the service
+  interface and DI from the chapter.
+
+Chapter 10 + Identity TP:
+  Program.cs adds Identity<ApplicationUser>, roles and auth middleware.
+  ApplicationUser.cs extends IdentityUser with City. The AddUserCity
+  migration adds City to AspNetUsers. AccountController + RegisterViewModel
+  and Views/Account/Register.cshtml capture City at registration.
+  Areas/Identity/Pages/Account/Register redirects the default Register link
+  to this form. Identity's Login/Logout/Manage pages stay available.
+  UsersController and Users/Index.cshtml list users for Admin; Profile
+  updates City using UserManager. [Authorize] means signed-in; [Authorize
+  (Roles = "Admin")] means admin only. Authentication asks "who are you?";
+  authorization asks "may you do this?". In Development, registration shows
+  a local email-confirmation link because no email provider is configured.
+
+Chapter 11 — Web API:
+  ItemsApiController.cs uses [ApiController], [Route], ControllerBase,
+  GET /api/items, GET /api/items/{id}, and admin POST /api/items.
+  It returns JSON and HTTP 200/201/400/404 as appropriate. ItemDto and
+  CreateApiItemDto limit and validate what crosses the API boundary.
+  Mapping/ItemProfile.cs defines AutoMapper's Item -> ItemDto mapping;
+  Program.cs registers it. AutoMapper 15.1.4 requires a license; a valid key
+  may be supplied through the CampusFind:AutoMapperLicenseKey user secret.
+  ApiTokenController.cs gives an admin a 10-minute
+  signed JWT and accepts it at GET /api/secure-summary. API demo page
+  exercises cookie+antiforgery POST, public GET, JWT and bearer GET.
+  Program.cs exposes OpenAPI JSON at /openapi/v1.json and Swagger UI at
+  /swagger in Development. MVC item edit/delete are demonstrated as HTML
+  workflows; API PUT/DELETE are not implemented. A JWT is signed, not
+  encrypted: do not put secrets in its payload. SOAP, RPC, WebSockets and
+  Minimal APIs are alternative styles discussed by the chapter.
+
+5. DATABASE RELATIONSHIPS — SIMPLE EXPLANATION
+---------------------------------------------
+Category (1) -> (many) Item: Item.CategoryId is the foreign key.
+ApplicationUser (1) -> (many) Item: Item.ReportedById identifies poster.
+ApplicationUser (1) -> (many) ClaimRequest: ClaimantId identifies claimant.
+Item (1) -> (many) ClaimRequest: one found item can receive several claims.
+Item (many) <-> (many) Tag: EF Core creates a join table.
+Item (1) -> (0 or 1) ItemResolution: only a returned item is resolved.
+
+The unique (ItemId, ClaimantId) index stops one user sending two claims for
+the same item. Approve runs in a database transaction: set the chosen claim
+Approved, set item Returned, create ItemResolution with the date, reject
+other pending claims, save and commit. If something fails, the transaction
+rolls back as one unit.
+
+6. THE IMPORTANT FILES — WHAT EACH ONE DOES
+-------------------------------------------
+CampusFind.csproj: framework target and NuGet package references. The new
+  packages are AutoMapper, JwtBearer, OpenApi and SwaggerUI. A direct
+  Microsoft.Bcl.Cryptography 10.0.16 reference pins a patched transitive
+  dependency. AutoMapper 15.1.4 fixes advisories affecting version 13.0.1.
+global.json: pins the intended .NET SDK version for reproducible CLI use.
+appsettings.json: SQLite DefaultConnection and logging settings. No password
+  or signing key is stored in this file.
+Properties/launchSettings.json: Development launch profiles, including
+  http://localhost:5008.
+Program.cs: registers DbContext, Identity, JWT scheme, MVC, service, mapper,
+  OpenAPI. Sets middleware order, routes, startup migrations, tag seed, and
+  the Development Admin role assignment from a user secret.
+
+Data/ApplicationDbContext.cs: EF Core's bridge between entities and tables,
+  DbSet properties, relationships, unique index and HasData seed.
+Data/Migrations/*.cs: ordered schema history, including identity tables,
+  Items/Categories, Claims, reporter, Tags, Resolution and User City. A
+  migration's Up applies a change; Down reverses it. Do not rerun "migrations
+  add AddUserCity" because this ZIP already contains that migration.
+Data/AdditionalTags.json: plain JSON source for extra tag names.
+Data/TagJsonSeeder.cs: reads the JSON, avoids existing names, adds the rest.
+app.db: supplied SQLite demo data, including accounts and posted items. It
+  is excluded by .gitignore so it is not accidentally committed to Git.
+
+Models/Item.cs: central entity: title, description, type Lost/Found, status
+  Open/Returned, location, date, category, poster, tags, claims, resolution.
+Models/Category.cs: category and its Items collection.
+Models/Tag.cs: optional labels and inverse Items collection.
+Models/ClaimRequest.cs: who claimed which item, message, date, and
+  Pending/Approved/Rejected status.
+Models/ItemResolution.cs: one approved resolution and its timestamp.
+Models/ApplicationUser.cs: custom Identity user, including City.
+Models/CreateItemViewModel.cs: safe input for item form; required fields and
+  TagIds list. Does not accept ownership/status from the browser.
+Models/CreateClaimViewModel.cs: item ID and validated identifying message.
+Models/CityViewModel.cs: City edit form, max 100 characters.
+Models/RegisterViewModel.cs: validated Email/City/Password/ConfirmPassword.
+Models/ItemDto.cs: small public JSON output, excluding Description, poster,
+  personal data and entity navigation properties.
+Models/CreateApiItemDto.cs: validated JSON input for admin API create.
+Models/CategoryReportDto.cs and TopCategoryDto.cs: report output shapes.
+Mapping/ItemProfile.cs: declarative AutoMapper conversions, including
+  category name and enum-to-string fields.
+
+Services/IItemService.cs: contract for search and two report operations.
+Services/ItemService.cs: LINQ query implementation. AsNoTracking helps
+  read-only queries; Include loads related data; ToListAsync executes SQL.
+  GroupBy/Count/Take build category summaries after compact results load.
+
+Controllers/ItemsController.cs: catalog search, detail, post, own posts,
+  edit, delete. Ownership and claim/status rules are checked on the server.
+Controllers/ClaimsController.cs: send claim, own claims, admin review,
+  approve/reject. Transaction keeps approval changes together.
+Controllers/ReportsController.cs: admin-only report through IItemService.
+Controllers/UsersController.cs: City profile and admin user list via
+  UserManager<ApplicationUser>.
+Controllers/AccountController.cs: custom City-aware sign-up and local
+  Development confirmation. Existing Identity pages handle login/logout.
+Controllers/ItemsApiController.cs: JSON item API; IMapper produces ItemDto.
+Controllers/ApiTokenController.cs: cookie-authenticated admin token issue
+  and bearer-authenticated summary endpoint.
+Controllers/ApiDemoController.cs: supplies categories for admin demo page.
+Controllers/HomeController.cs: redirects old Home URL to catalog and handles
+  error/privacy routes.
+
+Views/Shared/_Layout.cshtml: shared navigation, content area and footer.
+Views/Shared/_LoginPartial.cshtml: login/signup or profile/logout.
+Views/Shared/_ItemStatus.cshtml: reusable Open/Returned status chip.
+Views/Items/Index.cshtml: hero, search form and responsive item cards.
+Views/Items/Details.cshtml: metadata, tags, claim/edit/delete actions.
+Views/Items/_ItemForm.cshtml: reused Create/Edit input fields and tag list.
+Views/Items/Create.cshtml, Edit.cshtml, Delete.cshtml: item forms/confirmation.
+Views/Items/MyPosts.cshtml: logged-in user's items.
+Views/Claims/Create.cshtml, MyClaims.cshtml, Review.cshtml: claim forms,
+  member status and admin decision table.
+Views/Reports/Index.cshtml: totals, category table and top-three cards.
+Views/Users/Profile.cshtml, Index.cshtml: profile editor and admin user list.
+Views/Account/Register.cshtml, RegistrationSent.cshtml,
+  ConfirmEmail.cshtml: local registration/confirmation UI.
+Areas/Identity/Pages/Account/Register.cshtml(.cs): routes default Identity
+  Register links to the City-aware MVC form.
+Views/ApiDemo/Index.cshtml: calls the API with JavaScript fetch and displays
+  status codes. The JWT is held only in this page's JavaScript memory.
+Views/_ViewImports.cshtml: common Razor imports and Tag Helpers.
+Views/_ViewStart.cshtml: selects the shared layout.
+wwwroot/css/site.css: colors, typography, responsive cards, tables/forms.
+wwwroot/lib/: local Bootstrap, jQuery and validation assets.
+.gitignore: omits build output and local database files from Git.
+
+7. FOUR KEY PIECES OF CODE, IN PLAIN LANGUAGE
+---------------------------------------------
+In Program.cs, AddScoped<IItemService, ItemService>() means: when a
+controller asks for IItemService, create an ItemService for this HTTP
+request. We do not manually call "new ItemService" in every controller.
+
+In ItemService.SearchAsync, Where means filter; Include(Category) means
+load category information; OrderByDescending means newest first;
+ToListAsync actually runs the query. Before ToListAsync it is a query plan.
+
+In ItemsController.Create, [HttpGet] shows the form. [HttpPost] receives the
+submitted form. ModelState checks annotations. SaveChangesAsync writes the
+entity to SQLite. RedirectToAction avoids reposting on refresh.
+
+In ClaimsController.Approve, the admin must be authorized. The transaction
+changes related rows together. The UI hides irrelevant buttons, but the
+controller checks authorization again because HTML can be bypassed.
+
+8. AUTHENTICATION AND API: THE DIFFERENCE
+-----------------------------------------
+Identity login creates a browser cookie. MVC pages and the admin API demo
+use that cookie. A browser POST also sends an antiforgery token to prevent
+cross-site request forgery. A separate POST /api/token accepts the admin's
+cookie and an antiforgery token, and returns a short-lived signed JWT.
+GET /api/secure-summary explicitly uses the JwtBearer scheme and requires
+the Admin role. Tokens are signed with an in-memory random key by default,
+so a server restart invalidates them. For a persistent deployment, configure
+a strong CampusFind:JwtKey through a secret manager and add real email
+delivery; this educational setup is intended for local demonstration.
+
+9. A SHORT PRESENTATION YOU CAN MEMORIZE
+----------------------------------------
+"Our problem is that lost items are announced informally and are hard to
+track. CampusFind centralizes posts and claims. We used MVC to separate
+models, controller logic and pages. EF Core stores objects in SQLite and
+migrations evolve the schema. LINQ powers searching and reports. Identity
+manages sign-in and the Admin role. A student can claim a found item; the
+admin's decision updates the item and claim together in a transaction. We
+also expose a small REST API with DTOs, AutoMapper, Swagger documentation
+and a JWT-protected admin summary. The interface works on mobile and desktop."
+
+Q: Why a ViewModel instead of posting the Item entity?
+A: It limits fields the browser may submit and holds validation rules.
+Q: What is a DTO?
+A: A small data shape sent through an API; it avoids exposing database data.
+Q: What is a migration?
+A: A versioned instruction that updates the database schema to match models.
+Q: Why Include?
+A: To eagerly load related Category, Tags or Resolution needed by a page.
+Q: Why a service interface?
+A: A controller asks for an operation, while DI chooses the implementation.
+Q: What is the difference between cookie and JWT?
+A: A cookie serves the browser login; a bearer token is sent in an
+   Authorization header. This project demonstrates both explicitly.
+
+Suggested presentation split for three people (adjust to your team):
+Firas: problem, MVC/architecture, posting and search.
+Mariem: database, relationships, migrations, LINQ and seed data.
+Ghada: Identity, claims/admin, API/JWT/AutoMapper and live demo.
+
+10. HONEST LIMITS
+----------------
+The app has no image upload, email provider, production deployment or test
+suite. Development registration gives a local confirmation link. It uses
+SQLite and reads report rows into memory, which suits a small class demo.
+The copied database has historical records: items created before ownership
+tracking may have no poster, and older approved items may have no
+ItemResolution timestamp. The course covers microservices, Clean
+Architecture, lazy loading, UseSeeding, SOAP, RPC and WebSockets as concepts;
+they are described above as alternatives rather than mislabeled as features
+of this project.

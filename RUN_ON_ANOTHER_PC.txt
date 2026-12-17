@@ -1,0 +1,175 @@
+CAMPUSFIND — RUN THIS PROJECT ON ANOTHER WINDOWS PC
+====================================================
+These commands are for PowerShell in VS Code. Copy ONLY the commands, not
+the "PS C:\...>" prompt that PowerShell prints before them.
+
+WHAT YOU NEED
+-------------
+1. A Windows PC with an internet connection for the first NuGet restore.
+2. .NET 10 SDK, preferably 10.0.405 or a newer 10.0 feature band:
+   https://dotnet.microsoft.com/download/dotnet/10.0
+   This ZIP's global.json requests 10.0.405. If "compatible SDK not found"
+   appears, install that SDK or a newer compatible 10.0 SDK.
+3. VS Code: https://code.visualstudio.com/
+   Install the C# Dev Kit extension from the VS Code Extensions panel.
+4. Extract CampusFind-final.zip into a NEW folder. The ZIP itself contains
+   a folder named CampusFind-final. If you extract it into D:\CampusFind-final,
+   the project will be in D:\CampusFind-final\CampusFind-final (two folder
+   names). Keep your original folder as a backup. The ZIP already includes
+   migrations and a copy of app.db.
+
+OPEN AND RUN
+------------
+Open the INNER CampusFind-final project folder in VS Code. Open Terminal >
+New Terminal. In PowerShell, move to the folder containing CampusFind.csproj.
+For the double-folder extraction described above, use:
+
+Set-Location "D:\CampusFind-final\CampusFind-final"
+Get-ChildItem .\CampusFind.csproj
+dotnet --list-sdks
+dotnet restore
+dotnet build
+dotnet run --launch-profile http
+
+If your prompt already says PS D:\CampusFind-final\CampusFind-final>, you
+are already in the correct folder: skip Set-Location and start with
+Get-ChildItem .\CampusFind.csproj. Run each command one at a time.
+
+Wait until the terminal says "Now listening on: http://localhost:5008".
+Open this link in your browser:
+
+http://localhost:5008/
+
+Keep the terminal open while using the app. Press Ctrl+C to stop it.
+To run again later, open the same folder and use:
+
+dotnet run --launch-profile http
+
+DATABASE AND MIGRATIONS
+-----------------------
+The ZIP includes a consistent copy of the submitted SQLite app.db. It has
+the migration history, previously created demo items and an existing account.
+No SQLite installation is required. In Development, Program.cs applies any
+pending migrations at startup and adds the JSON tags. You do not need to
+create a new migration or run "dotnet ef migrations add AddUserCity". That
+migration is already in Data/Migrations/.
+
+If you want a FRESH database, first stop the app and rename the copied
+database in a separate new project folder:
+
+Rename-Item .\app.db app.db.backup
+dotnet run --launch-profile http
+
+The startup code creates a new app.db and applies all existing migrations.
+Categories and tags appear automatically; items and accounts start empty.
+Do this only in a copy if you want to preserve the supplied demo data.
+
+ADMIN ON A NEW PC
+-----------------
+User secrets are stored per Windows user, outside the ZIP. The admin email
+setting on your original PC will NOT travel with the project. On the new PC:
+
+1. Register a user using "Sign up". Fill in email, optional City and
+   password. On the local Development confirmation page, click the
+   "Confirm email" button. Sign in through "Log in".
+2. Stop the application with Ctrl+C.
+3. In the project folder, set the EXACT email you just registered:
+
+dotnet user-secrets set "CampusFind:AdminEmail" "your-real-registered-email@example.com"
+
+   Replace the example email. Copy only the command, not the PS prompt.
+4. Start the app again:
+
+dotnet run --launch-profile http
+
+5. Sign out and sign in again so your browser receives a fresh role cookie.
+   The Admin menu will show Review claims, Category report, Users, API demo.
+
+The role assignment runs in Development at startup. Setting a secret without
+registering the same email first does not create an account. If you kept
+app.db and know the existing account's password, you can use that account;
+otherwise register a new one with your own email as above.
+
+SIMPLE DEMO WITH THREE PEOPLE
+-----------------------------
+Use separate browser profiles or private windows for the three accounts.
+1. Firas signs in and posts a Found item with category and tags.
+2. Mariem signs in, opens that item and submits a claim of at least
+   10 characters. Firas cannot claim his own item.
+3. Ghada signs in as Admin, opens Admin > Review claims, and approves it.
+4. Check that the item now shows Returned and Mariem's claim is Approved.
+5. Admin > Category report shows counts and top three categories.
+6. Admin > API demo: try GET /api/items, create a sample item with POST,
+   press Get token, then GET secure summary. Swagger UI is at /swagger.
+
+USEFUL URLS
+-----------
+Catalog                   http://localhost:5008/
+Post an item              http://localhost:5008/Items/Create
+My posts                  http://localhost:5008/Items/MyPosts
+My claims                 http://localhost:5008/Claims/MyClaims
+Admin claim review        http://localhost:5008/Claims/Review
+Admin category report     http://localhost:5008/Reports
+Admin API demo            http://localhost:5008/ApiDemo
+Public JSON API           http://localhost:5008/api/items
+Swagger UI (Development)  http://localhost:5008/swagger
+OpenAPI JSON              http://localhost:5008/openapi/v1.json
+
+COMMON PROBLEMS
+---------------
+"dotnet is not recognized": install the .NET 10 SDK, reopen VS Code and
+PowerShell, then run dotnet --list-sdks.
+
+"Compatible SDK not found": global.json requires 10.0.405; install a
+compatible 10.0 SDK, then reopen the terminal.
+
+"Project file does not exist": you are one folder above or below the
+project. For the example ZIP extraction, use:
+
+Set-Location "D:\CampusFind-final\CampusFind-final"
+Get-ChildItem .\CampusFind.csproj
+
+If your extraction location differs, find CampusFind.csproj in the VS Code
+Explorer and use its containing folder. Paths with spaces need quotes.
+
+"Access denied" on an admin page: the configured AdminEmail must equal a
+registered account's email; restart the app and sign out/in afterward.
+
+"Address already in use": another app uses port 5008. Stop that process,
+or run dotnet run --launch-profile http --urls http://localhost:5010 and
+open http://localhost:5010/ instead.
+
+"dotnet ef" not found: you normally do not need it to run this ZIP. If you
+are making NEW model changes and need the CLI tool, install a compatible
+EF Core tool version:
+
+dotnet tool install --global dotnet-ef --version 10.0.16
+
+If already installed, use:
+
+dotnet tool update --global dotnet-ef --version 10.0.16
+
+Then, for a NEW model change only, run dotnet ef migrations add YourNewName
+and dotnet ef database update. Do not create duplicate existing migrations.
+
+If NuGet restore fails, check internet access and retry dotnet restore. New
+packages for this update include AutoMapper 15.1.4, JwtBearer 10, OpenAPI 10,
+SwaggerUI 11 and the patched Microsoft.Bcl.Cryptography 10.0.16. AutoMapper
+15 requires a license; if you have a valid key, store it outside source code:
+
+dotnet user-secrets set "CampusFind:AutoMapperLicenseKey" "YOUR_VALID_KEY"
+
+Without a key AutoMapper can log a licensing warning at startup. See its
+license terms before distributing or deploying the project. The app's sample
+JWT signing key is generated in memory when
+the app starts, so a token from before a restart will expire immediately.
+
+SECURITY NOTE FOR SHARING
+-------------------------
+The included app.db is YOUR submitted demo database and contains account
+records and password hashes. If you plan to publish the source publicly,
+make a copy and remove app.db from that copy. .gitignore excludes database
+files from Git. Never upload user-secrets or real passwords.
+
+For a simple explanation of every important source file and the course
+chapters, open PROJECT_GUIDE.txt in this same folder.
